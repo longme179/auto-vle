@@ -15,24 +15,28 @@ auto-vle/
 
 ## Nội dung chính trong `SKILL.md`
 
-`SKILL.md` được chia thành 6 phần:
+`SKILL.md` hiện gồm 8 mục:
 
-1. **Nguyên tắc an toàn** — Quy tắc bảo mật tài khoản, phiên đăng nhập và không hardcode dữ liệu khóa học.
-2. **Đăng nhập** — Quy trình đăng xuất phiên cũ, đăng nhập vào `vle.hcmue.edu.vn` và xác minh tài khoản.
-3. **Đọc cấu trúc và tiến độ** — Cách đọc danh sách học phần, trạng thái hoàn thành (`data-progress`) và phân loại hoạt động từ DOM.
-4. **Hoạt động không phải bài kiểm tra** — Xử lý tiến độ đối với các hoạt động dạng media/tài liệu.
-5. **Bài kiểm tra** — Quy trình đọc đề, chuẩn bị/trích xuất tài liệu (PDF, ảnh, OCR) và đối chiếu kết quả.
-6. **Xác minh toàn khóa** — Kiểm tra lại tiến độ toàn bộ hoạt động trên trang khóa học và dọn dẹp tab.
+1. **Nguyên tắc an toàn & ranh giới** — Quy tắc bảo mật tài khoản, không hardcode dữ liệu khóa học và điểm dừng hỏi người dùng.
+2. **Kiểm tra đầu vào (Pre-flight)** — Xác nhận URL khóa học/quiz, trạng thái phiên đăng nhập và chế độ xác nhận.
+3. **Đăng nhập & xác minh phiên** — Quy trình đăng xuất phiên cũ, đăng nhập vào `vle.hcmue.edu.vn` và đối chiếu tài khoản.
+4. **Quét cấu trúc khóa học & phân loại** — Đọc danh sách học phần, trạng thái hoàn thành (`data-progress`) và phân loại hoạt động từ DOM.
+5. **Hoàn thành hoạt động không phải bài kiểm tra** — Quy trình xử lý các hoạt động dạng media/tài liệu.
+6. **Quy trình làm bài kiểm tra (Quiz)** — Trích xuất đề từ DOM, chuẩn bị/trích xuất tài liệu và đối chiếu kết quả.
+7. **Xử lý sự cố thường gặp** — Bảng xử lý các lỗi phiên, trạng thái và kết nối.
+8. **Xác minh toàn khóa & dọn dẹp** — Kiểm tra lại tiến độ toàn khóa, đóng tab và xóa file tạm.
 
 ## Yêu cầu môi trường
 
 Tùy vào các bước bạn sử dụng trong `SKILL.md`, môi trường có thể cần:
 
 - Trình duyệt hoặc agent hỗ trợ thao tác web.
-- Công cụ dòng lệnh hỗ trợ đọc tài liệu (nếu cần xử lý PDF/ảnh):
+- Công cụ dòng lệnh hỗ trợ tải và trích xuất tài liệu (PDF, ảnh, video):
   - `curl`
-  - `pdftotext` (`poppler-utils`)
+  - `file`
+  - `pdftotext` và `pdftoppm` (`poppler-utils`)
   - `tesseract` (kèm gói ngôn ngữ `vie` và `eng`)
+  - `ffmpeg`
 
 ## Lưu ý bảo mật & sử dụng
 
