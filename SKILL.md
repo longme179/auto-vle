@@ -4,10 +4,14 @@ description: >-
   Automate student course progress on VLE HCMUE (vle.hcmue.edu.vn): inspect
   course modules, mark non-quiz activities (video, audio, PDF, HTML, survey)
   complete, extract course materials, and assist with quizzes plus end-to-end
-  verification. Trigger when the user provides a vle.hcmue.edu.vn course/quiz
-  URL or asks to complete HCMUE VLE coursework. Do NOT trigger for other LMS
-  platforms, teacher/admin workflows, or essay/file-upload assignments without
-  user-supplied content.
+  verification. Also covers reading HCMUE academic marks on
+  online.hcmue.edu.vn when the UI hides them behind course evaluation surveys
+  (reading the user's own marks via the site API only). Trigger when the user
+  provides a vle.hcmue.edu.vn course/quiz URL, asks to complete HCMUE VLE
+  coursework, or asks about HCMUE marks blocked by a "Khảo sát" survey link on
+  online.hcmue.edu.vn/student/marks. Do NOT trigger for other LMS platforms,
+  teacher/admin workflows, essay/file-upload assignments without user-supplied
+  content, or submitting course evaluation survey answers for the user.
 ---
 
 # VLE HCMUE Autocompletion
@@ -15,7 +19,8 @@ description: >-
 ## 1. Nguyên tắc an toàn & ranh giới
 
 - **Bảo mật thông tin đăng nhập**: Chỉ dùng tài khoản người dùng cung cấp. Tuyệt đối không lưu mật khẩu vào repo, file tạm, log, screenshot hay phản hồi.
-- **Không hardcode**: Không cố định `userId`, `courseId`, `quizId`, `activityId`, thứ tự câu hỏi hay đáp án; luôn đọc động từ DOM/URL hiện tại.
+- **Không hardcode**: Không cố định `userId`, `courseId`, `quizId`, `activityId`, thứ tự câu hỏi hay đáp án; luôn đọc động từ DOM/URL hiện tại. Không lưu token phiên (`authorizationData`) hay `apiKey`/`clientId` của cổng trường vào repo — đọc động từ trang hoặc bundle JS.
+- **Khảo sát đánh giá**: Không tự điền hoặc giả mạo câu trả lời khảo sát KTE thay người dùng; chỉ đọc/hiển thị điểm của chính tài khoản, không sửa dữ liệu phía server.
 - **Xác thực & dọn dẹp**: Luôn đối chiếu đúng tên sinh viên sau khi đăng nhập; đóng toàn bộ tab do agent mở và xóa file tạm `/tmp/opencode/vle-*` khi hoàn tất.
 - **Dừng hỏi người dùng (Human-in-the-loop)** khi gặp:
   - Bài tự luận, nộp file, hoặc hoạt động yêu cầu nội dung cá nhân.
@@ -226,6 +231,7 @@ Không dựa vào thứ tự câu hỏi (câu hỏi và phương án có thể b
 | `fetch` trả 403 hoặc `redirected: true`       | Phiên hết hạn hoặc CSRF cũ → reload trang, đăng nhập lại rồi chạy lại.                                     |
 | Video gọi API không đổi trạng thái            | Mở trực tiếp player và tua nhanh đến cuối theo Mục 5.2 (bỏ qua việc playhead tự nhảy về `0:00`).           |
 | Quiz bị khóa chưa mở được                     | Hoàn thành các hoạt động điều kiện tiên quyết ở chương trước rồi reload.                                   |
+| Điểm bị thay bằng link "Khảo sát" (`online.hcmue.edu.vn`) | Điểm vẫn có trong API marks; xem Mục 9 để đọc trực tiếp. Không tự làm khảo sát thay người dùng. |
 | Đạt quiz nhưng `data-progress` vẫn khác `"4"` | Reload trang khóa học → mở lại trang kết quả → kiểm tra endpoint `courses/update-assessment-progress`.     |
 | Server chậm / timeout / HTTP 5xx              | Đợi 3–5 giây rồi thử lại tối đa 2 lần; báo người dùng nếu lỗi kéo dài.                                     |
 
@@ -237,3 +243,66 @@ Không dựa vào thứ tự câu hỏi (câu hỏi và phương án có thể b
 2. Nếu còn mục chưa đạt, lặp lại đúng Mục 5 hoặc Mục 6 cho mục đó.
 3. Đóng toàn bộ tab trình duyệt đã mở và xóa `/tmp/opencode/vle-*`.
 4. Báo cáo ngắn gọn cho người dùng: danh sách hoạt động đã xong, điểm từng bài kiểm tra, và các mục cần người dùng tự hoàn thành (nếu có).
+
+## 9. Xem điểm bị ẩn bởi khảo sát (`online.hcmue.edu.vn/student/marks`)
+
+Trang kết quả học tập thay các cột Điểm 10 / Điểm 4 / Điểm chữ / Kết quả bằng link **"Khảo sát"** khi học phần có khảo sát đánh giá (KTE) chưa hoàn thành:
+
+- Frontend chỉ hiện điểm khi `KTESurvey == "0"` **hoặc** `DGKS == "1"`; còn lại hiện link `https://khaosat.hcmue.edu.vn/VoteIndex/<MD5>/<StudentID>/<ScheduleStudyUnitID>/<SurveyClassID>/SV`.
+- Điểm đã có vẫn nằm trong response API `student/marks` (chỉ bị UI ẩn). Trường `DiemTK_10 = null` nghĩa là **chưa công bố điểm**, không phải bị khảo sát che.
+- Muốn bảng điểm chính thức tự mở thì người dùng phải tự làm khảo sát; agent không tự điền thay. Để xem điểm ngay, gọi API marks bằng chính token phiên hiện tại (chỉ `GET`, không sửa dữ liệu).
+
+Cách gọi: mở tab `https://online.hcmue.edu.vn/student/marks` khi đã đăng nhập, chạy snippet dưới đây trong main world. Snippet đọc `baseURL`/`apiKey`/`clientId` công khai từ bundle JS của trang (không hardcode), dùng `localStorage.authorizationData.Token`, và trả về toàn bộ điểm kể cả mục đang bị che:
+
+```js
+(async () => {
+  const ad = JSON.parse(localStorage.getItem("authorizationData") || "{}");
+  if (!ad.Token) return { error: "Chưa đăng nhập online.hcmue.edu.vn" };
+
+  // Đọc cấu hình API công khai từ bundle JS của trang (không hardcode).
+  let cfg = null;
+  for (const s of document.scripts) {
+    if (!s.src || !/\/static\/js\/main\.[^/]+\.js$/.test(s.src)) continue;
+    const js = await (await fetch(s.src)).text();
+    const baseURL = js.match(/baseURL:"([^"]+)"/)?.[1];
+    const apiKey = js.match(/apiKey:"([^"]+)"/)?.[1];
+    const clientId = js.match(/clientId:"([^"]+)"/)?.[1];
+    if (baseURL && apiKey && clientId) { cfg = { baseURL, apiKey, clientId }; break; }
+  }
+  if (!cfg) return { error: "Không đọc được cấu hình API từ bundle JS" };
+
+  const res = await fetch(cfg.baseURL + "student/marks?loai=SV", {
+    headers: { apiKey: cfg.apiKey, clientId: cfg.clientId, Authorization: "Bearer " + ad.Token },
+  });
+  if (!res.ok) return { error: "HTTP " + res.status };
+
+  const data = await res.json();
+  const rows = data.flatMap((year) =>
+    (year.DanhSachDiem || []).flatMap((hk) =>
+      (hk.DanhSachDiemHK || []).map((r) => ({
+        NamHoc: year.NamHoc,
+        HocKy: r.HocKy,
+        MaHP: r.CurriculumID,
+        TenHP: r.CurriculumName,
+        TC: r.Credits,
+        Diem10: r.DiemTK_10,
+        Diem4: r.DiemTK_4,
+        DiemChu: r.DiemTK_Chu,
+        Dat: r.IsPass,
+        GhiChu: r.Note,
+        KTESurvey: r.KTESurvey,
+        DGKS: r.DGKS,
+      }))
+    )
+  );
+  console.table(rows);
+  return rows;
+})();
+```
+
+Lưu ý:
+
+- Response API là mảng `{ NamHoc, DanhSachDiem: [{ HocKy, DanhSachDiemHK: [...] }] }`; `HocKy` trong `DanhSachDiemHK` là tên kỳ (`"Học kỳ 1"`), còn `hk.HocKy` chỉ là mã kỳ (`HK01`).
+- API có thể trả cả học kỳ tương lai đã đăng ký trước với điểm `null`; chọn kỳ mong muốn hoặc kỳ gần nhất có `DiemTK_10 != null` / `KTESurvey != "0"` thay vì mặc định lấy phần tử cuối.
+- App thật gọi `student/marks?ctdt=<StudyProgramID>&&loai=SV`; nếu tài khoản có nhiều chương trình, thêm `ctdt` để lọc đúng chương trình.
+- Nếu endpoint/định dạng đổi, kiểm tra Network tab của trang marks thay vì đoán; token hết hạn thì đăng nhập lại rồi chạy lại.
